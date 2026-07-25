@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pemilihan Sampel Moderasi — Ketua Pemeriksa</title>
+<style>
+  :root{
+    --bg:#F8FAFC; --panel:#FFFFFF; --text:#0F172A; --accent:#0D9488; --border:#E2E8F0;
+    --red:#DC2626; --amber:#D97706; --green:#059669;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:24px;}
+  .wrap{max-width:1100px;margin:0 auto;}
+  h1{font-size:22px;font-weight:800;margin:0 0 4px;}
+  .sub{color:#64748B;font-size:13px;margin-bottom:20px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .card h2{font-size:15px;margin:0 0 10px;font-weight:700;}
+  textarea{width:100%;height:160px;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:monospace;font-size:12px;resize:vertical;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+  select,input[type=number]{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;}
+  button{background:var(--accent);color:#fff;border:0;padding:10px 18px;border-radius:9px;font-weight:700;font-size:13px;cursor:pointer;}
+  button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+  button:hover{opacity:.92;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:12px;}
+  th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;}
+  th{background:#0F172A;color:#fff;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;}
+  tr:hover td{background:#F8FAFC;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;text-transform:uppercase;}
+  .b-red{background:#FEF2F2;color:var(--red);border:1px solid #FECACA;}
+  .b-amber{background:#FFFBEB;color:var(--amber);border:1px solid #FDE68A;}
+  .b-green{background:#ECFDF5;color:var(--green);border:1px solid #A7F3D0;}
+  .b-blue{background:#EFF6FF;color:#2563EB;border:1px solid #BFDBFE;}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px;}
+  .stat{background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;}
+  .stat .n{font-size:22px;font-weight:800;}
+  .stat .l{font-size:10.5px;color:#64748B;text-transform:uppercase;font-weight:700;}
+  .warn{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:10px 14px;border-radius:8px;font-size:12.5px;margin-top:10px;}
+  .hint{font-size:11.5px;color:#94A3B8;margin-top:6px;}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎯 Pemilihan Sampel Moderasi — Ketua Pemeriksa</h1>
+  <div class="sub">Kumpul kes ekstrem &amp; pilih 13 sampel (satu bagi setiap pemeriksa) secara automatik daripada serakan markah sebenar.</div>
+
+  <div class="card">
+    <h2>1. Tampal Data Pelajar</h2>
+    <p class="hint">Format: satu baris untuk setiap pelajar, dipisahkan koma / tab — <b>Nama, Markah, Pemeriksa</b>. Baris pertama boleh jadi header (akan dikesan automatik).</p>
+    <textarea id="dataInput" placeholder="Ahmad bin Ali, 78, Pn Amirah
+Siti binti Osman, 45, En Yusri
+...">
+    </textarea>
+    <div class="row">
+      <label>Peratus Amat Cemerlang (≥) <input type="number" id="ambangCemerlang" value="90" style="width:70px"></label>
+      <label>Peratus Gagal (&lt;) <input type="number" id="ambangGagal" value="50" style="width:70px"></label>
+      <label>Julat Markah Penuh <input type="number" id="markahPenuh" value="100" style="width:70px"></label>
+      <button onclick="prosesData()">🔍 Proses Data</button>
+      <button class="secondary" onclick="muatContohData()">Muatkan Contoh</button>
+    </div>
+  </div>
+
+  <div id="hasil" style="display:none">
+
+    <div class="card">
+      <h2>2. Ringkasan Kohort</h2>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Kes Ekstrem — Wajib Disemak Berasingan (Pen Hijau, Ketua Pemeriksa)</h2>
+      <p class="hint">Tidak disertakan dalam 13 sampel moderasi biasa. Semak SEMUA skrip berikut secara berasingan.</p>
+      <div id="ekstremArea"></div>
+    </div>
+
+    <div class="card">
+      <h2>4. Tiga Kelompok Markah (Baki Selepas Kes Ekstrem)</h2>
+      <div id="kelompokArea"></div>
+    </div>
+
+    <div class="card">
+      <div class="flex-between">
+        <h2>5. Cadangan 13 Sampel Moderasi (Satu Bagi Setiap Pemeriksa)</h2>
+        <div class="row" style="margin:0">
+          <button class="secondary" onclick="prosesData()">🔄 Jana Semula (Rawak Baharu)</button>
+          <button onclick="muatTurunCSV()">⬇️ Muat Turun CSV</button>
+        </div>
+      </div>
+      <div id="amaranArea"></div>
+      <div id="sampelArea"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let hasilSampelTerkini = [];
+
+function muatContohData(){
+  const contoh = [];
+  const namaFirst = ["Ahmad","Siti","Muhammad","Nur","Mohd","Farah","Amir","Aina","Hafiz","Zara","Danish","Alya","Iman","Firdaus","Sofia"];
+  const namaLast = ["bin Ali","binti Osman","bin Yusof","binti Ismail","bin Rahman","binti Salleh","bin Zainal","binti Kamal"];
+  const pemeriksa = ["Pn Amirah","En Yusri","Pn Anita","En Shahrizad","Pn Ruslina","En Mohd Hafedz","Pn HJH Amalina","Dr Anita","Dr Mohd Fikri","En Azizi","En Azrin","Pn Sayuti","En Haniff"];
+  for(let i=0;i<321;i++){
+    const nama = namaFirst[i%namaFirst.length] + " " + namaLast[Math.floor(i/3)%namaLast.length] + " " + (i+1);
+    // taburan normal kasar sekitar 68, sd 14
+    let markah = Math.round(68 + (Math.random()+Math.random()+Math.random()+Math.random()-2)*14);
+    markah = Math.max(20, Math.min(98, markah));
+    const pem = pemeriksa[i % pemeriksa.length];
+    contoh.push(nama+", "+markah+", "+pem);
+  }
+  document.getElementById('dataInput').value = contoh.join("\n");
+}
+
+function parseData(raw){
+  const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0);
+  const rekod = [];
+  for(let line of lines){
+    const parts = line.split(/,|\t/).map(p=>p.trim());
+    if(parts.length < 3) continue;
+    const markah = parseFloat(parts[1]);
+    if(isNaN(markah)) continue; // skip header row atau baris rosak
+    rekod.push({ nama: parts[0], markah: markah, pemeriksa: parts.slice(2).join(", ") });
+  }
+  return rekod;
+}
+
+function prosesData(){
+  const raw = document.getElementById('dataInput').value;
+  const rekod = parseData(raw);
+  if(rekod.length === 0){
+    alert("Tiada data sah dikesan. Sila semak format: Nama, Markah, Pemeriksa");
+    return;
+  }
+
+  const ambangC = parseFloat(document.getElementById('ambangCemerlang').value) || 90;
+  const ambangG = parseFloat(document.getElementById('ambangGagal').value) || 50;
+  const markahPenuh = parseFloat(document.getElementById('markahPenuh').value) || 100;
+
+  const toPeratus = (m) => (m / markahPenuh) * 100;
+
+  rekod.sort((a,b) => b.markah - a.markah);
+
+  const ekstremCemerlang = rekod.filter(r => toPeratus(r.markah) >= ambangC);
+  const ekstremGagal = rekod.filter(r => toPeratus(r.markah) < ambangG);
+  const bakiPool = rekod.filter(r => toPeratus(r.markah) >= ambangG && toPeratus(r.markah) < ambangC);
+
+  // --- Kelompok 3 bahagian berdasarkan RANK (tertile), bukan julat tetap ---
+  const n = bakiPool.length;
+  const batas1 = Math.floor(n/3);
+  const batas2 = Math.floor(2*n/3);
+  const kelompokTinggi = bakiPool.slice(0, batas1);
+  const kelompokSederhana = bakiPool.slice(batas1, batas2);
+  const kelompokRendah = bakiPool.slice(batas2);
+
+  // --- Statistik ---
+  const pemeriksaUnik = [...new Set(rekod.map(r=>r.pemeriksa))];
+  const purata = (arr) => arr.length ? (arr.reduce((s,r)=>s+r.markah,0)/arr.length).toFixed(1) : '-';
+
+  document.getElementById('statGrid').innerHTML = `
+    <div class="stat"><div class="n">${rekod.length}</div><div class="l">Jumlah Pelajar</div></div>
+    <div class="stat"><div class="n">${pemeriksaUnik.length}</div><div class="l">Bilangan Pemeriksa</div></div>
+    <div class="stat"><div class="n">${purata(rekod)}</div><div class="l">Purata Markah</div></div>
+    <div class="stat"><div class="n">${ekstremCemerlang.length}</div><div class="l">Amat Cemerlang</div></div>
+    <div class="stat"><div class="n">${ekstremGagal.length}</div><div class="l">Gagal</div></div>
+    <div class="stat"><div class="n">${bakiPool.length}</div><div class="l">Baki Pool Moderasi</div></div>
+  `;
+
+  // --- Papar Kes Ekstrem ---
+  let ekstremHtml = '';
+  if(ekstremCemerlang.length === 0 && ekstremGagal.length === 0){
+    ekstremHtml = `<p class="hint">Tiada kes ekstrem dikesan dengan ambang semasa.</p>`;
+  } else {
+    ekstremHtml += `<table><thead><tr><th>Nama</th><th>Markah</th><th>Peratus</th><th>Pemeriksa</th><th>Kategori</th></tr></thead><tbody>`;
+    ekstremCemerlang.forEach(r => {
+      ekstremHtml += `<tr><td>${r.nama}</td><td>${r.markah}</td><td>${toPeratus(r.markah).toFixed(1)}%</td><td>${r.pemeriksa}</td><td><span class="badge b-green">Amat Cemerlang</span></td></tr>`;
+    });
+    ekstremGagal.forEach(r => {
+      ekstremHtml += `<tr><td>${r.nama}</td><td>${r.markah}</td><td>${toPeratus(r.markah).toFixed(1)}%</td><td>${r.pemeriksa}</td><td><span class="badge b-red">Gagal</span></td></tr>`;
+    });
+    ekstremHtml += `</tbody></table>`;
+  }
+  document.getElementById('ekstremArea').innerHTML = ekstremHtml;
+
+  // --- Papar Kelompok ---
+  const julat = (arr) => arr.length ? `${toPeratus(arr[arr.length-1].markah).toFixed(1)}% – ${toPeratus(arr[0].markah).toFixed(1)}%` : '-';
+  document.getElementById('kelompokArea').innerHTML = `
+    <table>
+      <thead><tr><th>Kelompok</th><th>Bilangan Pelajar</th><th>Julat Peratus Sebenar</th><th>Bilangan Pemeriksa Terlibat</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge b-blue">Tinggi</span></td><td>${kelompokTinggi.length}</td><td>${julat(kelompokTinggi)}</td><td>${[...new Set(kelompokTinggi.map(r=>r.pemeriksa))].length}</td></tr>
+        <tr><td><span class="badge b-amber">Sederhana</span></td><td>${kelompokSederhana.length}</td><td>${julat(kelompokSederhana)}</td><td>${[...new Set(kelompokSederhana.map(r=>r.pemeriksa))].length}</td></tr>
+        <tr><td><span class="badge b-red">Rendah</span></td><td>${kelompokRendah.length}</td><td>${julat(kelompokRendah)}</td><td>${[...new Set(kelompokRendah.map(r=>r.pemeriksa))].length}</td></tr>
+      </tbody>
+    </table>
+  `;
+
+  // --- Pilih 13 sampel: satu bagi setiap pemeriksa, diagihkan merentasi 3 kelompok ---
+  const jumlahPemeriksa = pemeriksaUnik.length;
+  // sasaran agihan lebih kurang sama rata mengikut 3 kelompok (cth 13 -> 4/4/5)
+  const asas = Math.floor(jumlahPemeriksa/3);
+  const baki = jumlahPemeriksa - asas*3;
+  const sasaran = [asas, asas, asas];
+  for(let i=0;i<baki;i++) sasaran[2-i]++; // baki diberi ke kelompok rendah dahulu, ikut turutan cth asal
+
+  const kelompokList = [
+    {nama:'Tinggi', data: kelompokTinggi, sasaran: sasaran[0]},
+    {nama:'Sederhana', data: kelompokSederhana, sasaran: sasaran[1]},
+    {nama:'Rendah', data: kelompokRendah, sasaran: sasaran[2]}
+  ];
+
+  let pemeriksaBelumDapat = new Set(pemeriksaUnik);
+  let sampelTerpilih = [];
+  let amaran = [];
+
+  function acakArray(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+    return a;
+  }
+
+  kelompokList.forEach(kel => {
+    const pemeriksaDalamKelompok = acakArray([...new Set(kel.data.map(r=>r.pemeriksa))].filter(p => pemeriksaBelumDapat.has(p)));
+    let ambil = Math.min(kel.sasaran, pemeriksaDalamKelompok.length);
+    for(let i=0;i<ambil;i++){
+      const pem = pemeriksaDalamKelompok[i];
+      const calon = kel.data.filter(r=>r.pemeriksa===pem);
+      const pilihan = calon[Math.floor(Math.random()*calon.length)];
+      sampelTerpilih.push({...pilihan, kelompok: kel.nama});
+      pemeriksaBelumDapat.delete(pem);
+    }
+    if(ambil < kel.sasaran){
+      amaran.push(`Kelompok "${kel.nama}" cuma ada ${pemeriksaDalamKelompok.length} pemeriksa berbeza berbanding sasaran ${kel.sasaran} — kurang ${kel.sasaran-ambil} sampel.`);
+    }
+  });
+
+  // Pemeriksa yang masih belum dapat: cuba ambil dari kelompok mana-mana yang ada murid mereka
+  pemeriksaBelumDapat.forEach(pem => {
+    let calon = bakiPool.filter(r=>r.pemeriksa===pem);
+    if(calon.length > 0){
+      const pilihan = calon[Math.floor(Math.random()*calon.length)];
+      let kelNama = kelompokTinggi.includes(pilihan) ? 'Tinggi' : (kelompokSederhana.includes(pilihan) ? 'Sederhana' : 'Rendah');
+      sampelTerpilih.push({...pilihan, kelompok: kelNama});
+      amaran.push(`Pemeriksa "${pem}" diambil di luar sasaran agihan asal (tiada slot kelompok tersedia).`);
+    } else {
+      amaran.push(`⚠️ Pemeriksa "${pem}" TIADA pelajar dalam baki pool (semua skrip beliau kes ekstrem). Sila pilih sampel secara manual untuk pemeriksa ini.`);
+    }
+  });
+
+  hasilSampelTerkini = sampelTerpilih;
+
+  document.getElementById('amaranArea').innerHTML = amaran.length
+    ? amaran.map(a=>`<div class="warn">${a}</div>`).join('')
+    : `<div class="warn" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;">✅ Semua ${jumlahPemeriksa} pemeriksa berjaya diagihkan tepat 1 sampel setiap seorang.</div>`;
+
+  let sampelHtml = `<table><thead><tr><th>Bil</th><th>Nama Pelajar</th><th>Markah</th><th>Peratus</th><th>Pemeriksa Asal</th><th>Kelompok</th></tr></thead><tbody>`;
+  sampelTerpilih.forEach((s,idx) => {
+    const badgeClass = s.kelompok === 'Tinggi' ? 'b-blue' : (s.kelompok === 'Sederhana' ? 'b-amber' : 'b-red');
+    sampelHtml += `<tr><td>${idx+1}</td><td>${s.nama}</td><td>${s.markah}</td><td>${toPeratus(s.markah).toFixed(1)}%</td><td>${s.pemeriksa}</td><td><span class="badge ${badgeClass}">${s.kelompok}</span></td></tr>`;
+  });
+  sampelHtml += `</tbody></table>`;
+  document.getElementById('sampelArea').innerHTML = sampelHtml;
+
+  document.getElementById('hasil').style.display = 'block';
+}
+
+function muatTurunCSV(){
+  if(hasilSampelTerkini.length === 0){ alert('Sila proses data dahulu.'); return; }
+  let csv = 'Bil,Nama Pelajar,Markah,Pemeriksa Asal,Kelompok\n';
+  hasilSampelTerkini.forEach((s,idx) => {
+    csv += `${idx+1},"${s.nama}",${s.markah},"${s.pemeriksa}",${s.kelompok}\n`;
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'sampel_moderasi_13.csv';
+  link.click();
+}
+</script>
+</body>
+</html>
